@@ -1,0 +1,44 @@
+{
+  "nodes": {
+    "nixpkgs": {
+      "locked": {
+        "lastModified": 1793977579,
+        "narHash": "sha256-WrSODdZFVIs/Hh2NzC0bY+ROByi0bATg8WfePX8dPj8=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "4fe25e12eb9f4c744966dd3de5a05246cf098601",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "4fe25e12eb9f4c744966dd3de5a05246cf098601",
+        "type": "github"
+      }
+    },
+    "nixpkgs-hyprland-src": {
+      "locked": {
+        "lastModified": 1794329306,
+        "narHash": "sha256-zq131m0XOj1VcvJKYh8qYG2EIOAOKJCi0t/Jakizucc=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "bb299c59596e12971e04ac9a0c6b0bec4ba0de54",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "bb299c59596e12971e04ac9a0c6b0bec4ba0de54",
+        "type": "github"
+      }
+    },
+    "root": {
+      "inputs": {
+        "nixpkgs": "nixpkgs",
+        "nixpkgs-hyprland-src": "nixpkgs-hyprland-src"
+      }
+    }
+  },
+  "root": "root",
+  "version": 7
+}

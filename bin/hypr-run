@@ -1,0 +1,5 @@
+# Run a command from Hyprland without the Nix Mesa overrides, so Debian
+# apps (waybar, foot, ...) load Debian's own graphics drivers.
+# Usage: hypr-run '<shell command>'
+unset __EGL_VENDOR_LIBRARY_DIRS GBM_BACKENDS_PATH LIBGL_DRIVERS_PATH
+exec sh -c "$1"

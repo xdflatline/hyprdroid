@@ -1,0 +1,40 @@
+# Swap the VM display between Weston and Hyprland, on demand.
+#   hyprdroid-session start   stop Weston, run Hyprland on the display
+#   hyprdroid-session stop    quit Hyprland (Weston comes back automatically)
+#   hyprdroid-session status
+# Nothing here is enabled at boot: after a VM restart you are back on Weston.
+set -eu
+here="$(dirname "$0")"
+
+# Hyprland exports these into the systemd user environment. They must be
+# cleared before Weston restarts, or Weston picks its nested (Wayland/X11)
+# backend, tries to connect to a compositor
+# that no longer exists and fails to start.
+HYPR_ENV="WAYLAND_DISPLAY DISPLAY HYPRLAND_INSTANCE_SIGNATURE XDG_CURRENT_DESKTOP HYPRLAND_CMD"
+
+case "${1:-start}" in
+    start)
+        if systemctl --user is-active -q hyprdroid.service; then
+            echo "Hyprland is already running."; exit 0
+        fi
+        systemctl --user stop weston.service weston.socket 2>/dev/null || true
+        systemd-run --user --quiet --unit=hyprdroid --collect \
+            --description="Hyprland (hyprdroid)" \
+            -E PATH="$PATH" \
+            -p ExecStopPost="systemctl --user unset-environment $HYPR_ENV" \
+            -p ExecStopPost="systemctl --user --no-block start weston.socket weston.service" \
+            "$here/hyprdroid"
+        echo "Hyprland started. Open the Terminal app's display view to see it."
+        echo "Back to Weston: hyprdroid-session stop   (or SUPER+SHIFT+E inside Hyprland)"
+        ;;
+    stop)
+        systemctl --user stop hyprdroid.service 2>/dev/null || true
+        echo "Hyprland stopped; Weston restarting."
+        ;;
+    status)
+        systemctl --user is-active hyprdroid.service || true
+        ;;
+    *)
+        echo "usage: hyprdroid-session [start|stop|status]" >&2; exit 2
+        ;;
+esac
