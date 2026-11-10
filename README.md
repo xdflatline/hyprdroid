@@ -10,7 +10,7 @@ Debian trixie only ships Hyprland 0.55 in backports. This flake builds **Hyprlan
 
 | Piece | Source | Notes |
 |---|---|---|
-| Hyprland 0.57.2 | Nix (`.#default`) | compiled from source |
+| Hyprland 0.57.2 | Nix (`.#default`) | compiled by GitHub Actions, downloaded as an artifact |
 | Hyprland 0.57.1 | Nix (`.#cached`) | prebuilt from cache.nixos.org, no compiling |
 | `hyprdroid` | Nix | launcher: sets up Mesa for the Nix-built compositor |
 | `hyprdroid-session` | Nix | swaps the VM display between Weston and Hyprland |
@@ -21,7 +21,8 @@ Debian trixie only ships Hyprland 0.55 in backports. This flake builds **Hyprlan
 
 - Debian 13 (trixie) or similar with `apt` and `sudo`; tested on aarch64 in the Android Terminal VM
 - [Nix](https://nixos.org/download) (single-user is fine)
-- About 2 GB of disk; for the source build, 15-30 minutes and around 4 GB of free RAM
+- The [GitHub CLI](https://cli.github.com) (`gh`), logged in, to download the prebuilt Hyprland
+- About 2 GB of disk
 
 ## Install
 
@@ -29,24 +30,29 @@ Debian trixie only ships Hyprland 0.55 in backports. This flake builds **Hyprlan
 git clone https://github.com/xdflatline/hyprdroid ~/src/hyprdroid
 cd ~/src/hyprdroid
 
-./install.sh            # latest Hyprland (0.57.2), compiled from source
-./install.sh --cached   # or: prebuilt 0.57.1, ready in a couple of minutes
+./install.sh            # latest Hyprland (0.57.2), prebuilt by this repo's GitHub Actions
+./install.sh --cached   # or: 0.57.1 straight from cache.nixos.org
+./install.sh --build    # or: compile 0.57.2 locally (slow, needs ~4 GB free RAM)
 ```
 
 The installer:
 
 1. installs the companion apps with `apt`
 2. downloads JetBrainsMono Nerd Font into `~/.local/share/fonts`
-3. adds the Hyprland bundle to your Nix profile
+3. downloads the Hyprland build artifact from the latest successful `build` workflow run, imports it into the Nix store, and adds the bundle to your Nix profile
 4. symlinks `config/*` into `~/.config` (existing directories are renamed to `*.bak-<timestamp>`)
 
-It is safe to re-run, and switching between the two variants is just a matter of running it again with or without `--cached`.
+It is safe to re-run, and you can switch variants by running it again with a different flag.
 
-### Source build tips (Android VM)
+### How the prebuilt Hyprland gets made
 
-- Keep the Terminal app in the foreground. Android kills the VM when it is backgrounded or under memory pressure, and an interrupted compile starts over.
-- The build uses 3 parallel jobs by default. Lower it if the compiler crashes: `HYPRDROID_CORES=2 ./install.sh`.
-- If it keeps getting killed, use `--cached` and retry the source build later.
+Compiling Hyprland inside the Android VM uses enough memory that Android kills the VM, so `.github/workflows/build.yml` does it on a GitHub arm64 runner instead:
+
+- it runs on every push that touches `flake.nix` or `flake.lock`, and on demand (`gh workflow run build.yml`)
+- it uploads one artifact, `hyprland-aarch64-linux`, holding the Hyprland store path (dependencies are not included; they come from cache.nixos.org)
+- `install.sh` checks that the artifact matches the store path your checkout expects, so a stale artifact is refused instead of silently installed
+
+After changing the flake: push, wait for the workflow (`gh run watch`), then run `./install.sh`. Artifacts are kept for 90 days; re-run the workflow if it has expired.
 
 ## Usage
 
@@ -85,6 +91,7 @@ Open the Terminal app's display view to see it. **Nothing is enabled at boot**: 
 
 ```
 flake.nix                 Hyprland build, launcher and session packages
+.github/workflows/build.yml  compiles Hyprland on GitHub and uploads it
 install.sh                apt packages, font, Nix profile, config symlinks
 bin/hypr-run              runs spawned apps with Debian's graphics drivers
 bin/hyprdroid-session     Weston <-> Hyprland display swap
@@ -108,7 +115,7 @@ Hyprland reloads `hyprland.lua` on save. Restart waybar with `pkill waybar; hypr
 - `nixpkgs-hyprland-src` is a newer nixpkgs revision used only for the Hyprland 0.57.2 source. (Its own Hyprland package did not build at the time because of a `hyprtoolkit` / `hyprgraphics` mismatch.)
 - Nix programs cannot see Debian's Mesa, so `hyprdroid` points `__EGL_VENDOR_LIBRARY_DIRS`, `GBM_BACKENDS_PATH` and `LIBGL_DRIVERS_PATH` at the Mesa from the same nixpkgs revision. `hypr-run` unsets them again for the Debian apps that Hyprland launches.
 
-To move to a newer Hyprland, bump the two revisions in `flake.nix` and run `nix flake update`.
+To move to a newer Hyprland, bump the two revisions in `flake.nix`, run `nix flake update`, push, and let the workflow build it.
 
 ## Uninstall
 
