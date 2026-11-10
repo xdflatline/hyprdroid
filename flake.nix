@@ -40,6 +40,14 @@
           mkBundle = hypr:
             let
               launcher = pkgs.writeShellScriptBin "hyprdroid" ''
+                # Hyprland cannot nest inside the VM's Weston (it needs a newer
+                # wl_compositor than Weston 14 offers). When started from a
+                # terminal inside Weston, hand over to the display swap instead.
+                if [ -n "''${WAYLAND_DISPLAY:-}" ] && systemctl --user is-active -q weston.service 2>/dev/null; then
+                  echo "Running inside Weston: switching the display to Hyprland (hyprdroid-session start)." >&2
+                  exec "$(dirname "$0")/hyprdroid-session" start
+                fi
+
                 export __EGL_VENDOR_LIBRARY_DIRS="${mesa}/share/glvnd/egl_vendor.d"
                 export GBM_BACKENDS_PATH="${mesa}/lib/gbm"
                 export LIBGL_DRIVERS_PATH="${mesa}/lib/dri"

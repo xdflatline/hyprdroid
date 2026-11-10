@@ -64,6 +64,8 @@ hyprdroid-session stop     # quit Hyprland, Weston comes back
 hyprdroid-session status
 ```
 
+Running plain `hyprdroid` from a terminal inside Weston does the same swap. Do not start `Hyprland` or `start-hyprland` directly: nested, they abort with `invalid version for global wl_compositor` / `CBackend::create() failed`.
+
 Open the Terminal app's display view to see it. **Nothing is enabled at boot**: after a VM restart you are back on Weston until you run `hyprdroid-session start` again.
 
 ### Keys
