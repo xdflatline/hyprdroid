@@ -22,7 +22,9 @@ local HIDPI_MIN_WIDTH = 2000
 
 local function fitScale()
     for _, m in ipairs(hl.get_monitors()) do
-        local want = m.width >= HIDPI_MIN_WIDTH and 2 or 1 -- m.width is in pixels
+        -- m.width/m.height are in pixels; 2x needs both to divide evenly
+        local even = m.width % 2 == 0 and m.height % 2 == 0
+        local want = (m.width >= HIDPI_MIN_WIDTH and even) and 2 or 1
         if m.scale ~= want then
             hl.monitor({ output = m.name, mode = "preferred", position = "auto", scale = want })
         end
