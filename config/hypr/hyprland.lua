@@ -35,6 +35,34 @@ hl.on("hyprland.start", fitScale)
 hl.on("monitor.added", fitScale)
 hl.on("monitor.layout_changed", fitScale)
 
+-- Rotating the phone does not resize the display: the VM unplugs the output
+-- and plugs in a new one (Virtual-1 <-> Virtual-2). The new output comes up
+-- on a fresh, empty workspace, so the open windows look gone. Remember the
+-- workspace that was showing and switch back to it once the new output is up.
+local shownWs = nil    -- last regular workspace the user was looking at
+local swapping = false -- between monitor.removed and the restore
+
+local function rememberWs()
+    if swapping then return end
+    local ws = hl.get_active_workspace()
+    if ws and ws.id and not ws.special then shownWs = ws.id end
+end
+
+rememberWs() -- covers config reloads; at startup there is no workspace yet
+hl.on("hyprland.start", rememberWs)
+hl.on("workspace.active", rememberWs)
+
+hl.on("monitor.removed", function() swapping = true end)
+
+hl.on("monitor.added", function()
+    if not swapping then return end
+    -- let Hyprland finish moving workspaces onto the new output first
+    hl.timer(function()
+        swapping = false
+        if shownWs then hl.dispatch(hl.dsp.focus({ workspace = shownWs })) end
+    end, { timeout = 150, type = "oneshot" })
+end)
+
 ------------------
 ---- PROGRAMS ----
 ------------------
