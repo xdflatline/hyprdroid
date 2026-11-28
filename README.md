@@ -71,40 +71,36 @@ Running plain `hyprdroid` from a terminal inside Weston does the same swap. Do n
 
 Open the Terminal app's display view to see it. **Nothing is enabled at boot**: after a VM restart you are back on Weston until you run `hyprdroid-session start` again.
 
-### Keys
+### Controls
 
-`SUPER` is the modifier; every bind also works with `ALT` for keyboards where SUPER never reaches the VM.
+`SUPER` is the modifier; every shortcut also works with `ALT` in place of `SUPER`, for keyboards where SUPER never reaches the VM.
 
-| Keys | Action |
-|---|---|
-| `SUPER + Return` | terminal (foot) |
-| `SUPER + D` | launcher (fuzzel) |
-| `SUPER + Q` | close window |
-| `SUPER + V` | toggle floating |
-| `SUPER + J` | toggle split direction |
-| `SUPER + arrows` | move focus |
-| `SUPER + 1..0` | switch workspace |
-| `SUPER + SHIFT + 1..0` | move window to workspace |
-| `SUPER + S` / `SUPER + SHIFT + M` | scratchpad / send window to it |
-| `SUPER + C` | clipboard history |
-| `SUPER + SHIFT + S` | region screenshot to clipboard |
-| `Print` | full screenshot to `~` |
-| `SUPER + SHIFT + E` | exit Hyprland (back to Weston) |
-| `SUPER + drag LMB / RMB` | move / resize window |
+One-finger touches always go to the app, so gestures use two or three fingers. Gestures and window shortcuts act on the focused window; tap a window to focus it. "Bar" means a tappable button on waybar.
 
-### Touch
+| Action | Keyboard | Touch |
+|---|---|---|
+| Launcher (fuzzel) | `SUPER + D` | 3 fingers swipe up, or 2 fingers draw a circle, or bar: droplet |
+| New terminal (foot) | `SUPER + Return` | bar: `>_` |
+| Close window | `SUPER + Q` | 3 fingers swipe down, or 2 fingers draw an X (two strokes), or bar: `×` |
+| Next / previous workspace | `SUPER + CTRL + right / left` | 3 fingers swipe left / right |
+| Switch to workspace 1..10 | `SUPER + 1..0` | bar: workspace dots |
+| Move focus | `SUPER + arrows` | tap the window |
+| Move window | `SUPER + SHIFT + arrows` | 2 fingers swipe in that direction |
+| Move window to previous / next workspace | `SUPER + SHIFT + left / right` from the edge of the workspace | 2 fingers swipe left / right from the edge |
+| Move window to workspace 1..10 | `SUPER + SHIFT + 1..0` | |
+| Bigger / smaller window | `SUPER + =` / `SUPER + -` | 2 fingers pinch out / in |
+| Toggle split direction | `SUPER + J` | bar: split icon |
+| Next layout (dwindle / master / scrolling) | `SUPER + L` | bar: layout icon |
+| Toggle floating | `SUPER + V` | bar: floating icon |
+| Toggle fullscreen | `SUPER + F` | bar: fullscreen icon |
+| Scratchpad / send window to it | `SUPER + S` / `SUPER + SHIFT + M` | |
+| Clipboard history | `SUPER + C` | |
+| Region screenshot to clipboard | `SUPER + SHIFT + S` | |
+| Full screenshot to `~` | `Print` | |
+| Move / resize with the mouse | `SUPER + drag LMB / RMB` | |
+| Exit Hyprland (back to Weston) | `SUPER + SHIFT + E` | |
 
-One-finger touches always go to the app, so these gestures use two or three fingers:
-
-| Gesture | Action |
-|---|---|
-| 3 fingers, swipe left / right | next / previous workspace |
-| 3 fingers, swipe up | launcher (fuzzel) |
-| 3 fingers, swipe down | close window |
-| 2 fingers, draw a circle | launcher |
-| 2 fingers, draw an X (two strokes) | close window |
-
-The bar also has buttons for a new terminal, floating, fullscreen and close; tap the droplet for the launcher and the dots to switch workspace. For typing, use Android's own keyboard.
+For typing, use Android's own keyboard.
 
 The gestures come from `hyprdroid-gestures`, which reads the touchscreen directly. `install.sh` adds a udev rule (`config/udev/`) so the logged-in user may read it. Run `hyprdroid-gestures -v` to see what it recognises.
 

@@ -194,6 +194,29 @@ hl.gesture({
 ---------------------
 -- SUPER is the main modifier. Every bind is mirrored on ALT+SHIFT-free "ALT"
 -- variants below for keyboards / hosts where SUPER never reaches the VM.
+
+-- Move the focused window left/right/up/down. Left/right from the edge of the
+-- workspace moves it onto the previous/next workspace instead. Global so the
+-- touch gestures can use it too: hyprctl eval 'hyprdroid_move("left")'
+function hyprdroid_move(dir)
+    local me = hl.get_active_window()
+    if me and me.workspace and (dir == "left" or dir == "right") then
+        local beside = false
+        for _, w in ipairs(hl.get_windows({ workspace = me.workspace.id })) do
+            if w.address ~= me.address and w.mapped and not w.hidden and w.floating == me.floating
+                and ((dir == "left" and w.at.x < me.at.x) or (dir == "right" and w.at.x > me.at.x)) then
+                beside = true
+                break
+            end
+        end
+        if not beside then
+            hl.dispatch(hl.dsp.window.move({ workspace = dir == "left" and "r-1" or "r+1" }))
+            return
+        end
+    end
+    hl.dispatch(hl.dsp.window.move({ direction = dir }))
+end
+
 local function bindAll(mod)
     hl.bind(mod .. " + Return", hl.dsp.exec_cmd(run(terminal)))
     hl.bind(mod .. " + Q",      hl.dsp.window.close())
@@ -209,6 +232,15 @@ local function bindAll(mod)
     hl.bind(mod .. " + right", hl.dsp.focus({ direction = "right" }))
     hl.bind(mod .. " + up",    hl.dsp.focus({ direction = "up" }))
     hl.bind(mod .. " + down",  hl.dsp.focus({ direction = "down" }))
+
+    for _, dir in ipairs({ "left", "right", "up", "down" }) do
+        hl.bind(mod .. " + SHIFT + " .. dir, function() hyprdroid_move(dir) end)
+    end
+    hl.bind(mod .. " + CTRL + right", hl.dsp.focus({ workspace = "r+1" }))
+    hl.bind(mod .. " + CTRL + left",  hl.dsp.focus({ workspace = "r-1" }))
+    hl.bind(mod .. " + F",     hl.dsp.window.fullscreen())
+    hl.bind(mod .. " + equal", hl.dsp.window.resize({ x = 80, y = 80, relative = true }))
+    hl.bind(mod .. " + minus", hl.dsp.window.resize({ x = -80, y = -80, relative = true }))
 
     for i = 1, 10 do
         local key = i % 10
@@ -228,6 +260,17 @@ end
 
 bindAll("SUPER")
 bindAll("ALT")
+
+-- Cycle dwindle -> master -> scrolling. Global so waybar's layout button can
+-- call it: hyprctl eval 'hyprdroid_cycle_layout()'
+local NEXT_LAYOUT = { dwindle = "master", master = "scrolling", scrolling = "dwindle" }
+function hyprdroid_cycle_layout()
+    local layout = NEXT_LAYOUT[hl.get_config("general.layout")] or "dwindle"
+    hl.config({ general = { layout = layout } })
+    hl.exec_cmd(run('notify-send -t 1500 "Layout" "' .. layout .. '"'))
+end
+hl.bind("SUPER + L", hyprdroid_cycle_layout)
+hl.bind("ALT + L",   hyprdroid_cycle_layout)
 
 hl.bind("Print", hl.dsp.exec_cmd(run('grim ~/screenshot-$(date +%Y%m%d-%H%M%S).png && notify-send "Screenshot" "Saved to home folder"')))
 

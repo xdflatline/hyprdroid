@@ -9,13 +9,23 @@
 
     "modules-left": ["custom/logo", "hyprland/workspaces", "hyprland/window"],
     "modules-center": ["clock"],
-    "modules-right": ["custom/term", "custom/float", "custom/fullscreen", "custom/close", "cpu", "memory", "disk", "network", "tray"],
+    "modules-right": ["custom/term", "custom/split", "custom/layout", "custom/float", "custom/fullscreen", "custom/close", "cpu", "memory", "disk", "network", "tray"],
 
     // Touch buttons for the focused window (there is no keyboard on a phone)
     "custom/term": {
         "format": "",
         "tooltip-format": "New terminal",
         "on-click": "foot"
+    },
+    "custom/split": {
+        "format": "",
+        "tooltip-format": "Toggle split direction",
+        "on-click": "hyprctl dispatch 'hl.dsp.layout(\"togglesplit\")'"
+    },
+    "custom/layout": {
+        "format": "",
+        "tooltip-format": "Next layout (dwindle / master / scrolling)",
+        "on-click": "hyprctl eval 'hyprdroid_cycle_layout()'"
     },
     "custom/float": {
         "format": "󰖲",
