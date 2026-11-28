@@ -84,6 +84,8 @@ hl.on("hyprland.start", function()
     hl.exec_cmd(run("waybar"))
     hl.exec_cmd(run("mako"))
     hl.exec_cmd(run("wl-paste --watch cliphist store"))
+    -- multi-finger touchscreen gestures; `hyprdroid-gestures -v` to debug
+    hl.exec_cmd(run("hyprdroid-gestures"))
 end)
 
 -------------

@@ -1,0 +1,3 @@
+# Let the logged-in user read the touchscreen, so hyprdroid-gestures can see
+# multi-finger swipes. uaccess is applied by logind to the active session only.
+SUBSYSTEM=="input", KERNEL=="event*", ENV{ID_INPUT_TOUCHSCREEN}=="1", TAG+="uaccess"

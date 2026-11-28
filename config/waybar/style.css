@@ -80,6 +80,20 @@ window#waybar.empty #window {
     padding: 0 12px;
 }
 
+#custom-term,
+#custom-float,
+#custom-fullscreen,
+#custom-close {
+    color: @subtext;
+    font-size: 16px;
+    padding: 0 12px;
+}
+
+#custom-close {
+    color: @red;
+    margin-right: 6px;
+}
+
 #cpu,
 #memory,
 #disk,

@@ -14,7 +14,10 @@ Debian trixie only ships Hyprland 0.55 in backports. This flake builds **Hyprlan
 | Hyprland 0.57.1 | Nix (`.#cached`) | prebuilt from cache.nixos.org, no compiling |
 | `hyprdroid` | Nix | launcher: sets up Mesa for the Nix-built compositor |
 | `hyprdroid-session` | Nix | swaps the VM display between Weston and Hyprland |
-| waybar, foot, fuzzel, mako, swaybg, grim, slurp, cliphist | apt | themed by `config/` |
+| fuzzel 1.15 | Nix | launcher menu; newer than Debian's so it works with touch |
+| yazi | Nix | file manager; tap to highlight, tap again to open |
+| `hyprdroid-gestures` | this repo | multi-finger touchscreen gestures (needs `python3-evdev`) |
+| waybar, foot, mako, swaybg, grim, slurp, cliphist | apt | themed by `config/` |
 | JetBrainsMono Nerd Font | GitHub release | bar icons |
 
 ## Requirements
@@ -89,6 +92,22 @@ Open the Terminal app's display view to see it. **Nothing is enabled at boot**: 
 | `SUPER + SHIFT + E` | exit Hyprland (back to Weston) |
 | `SUPER + drag LMB / RMB` | move / resize window |
 
+### Touch
+
+One-finger touches always go to the app, so these gestures use two or three fingers:
+
+| Gesture | Action |
+|---|---|
+| 3 fingers, swipe left / right | next / previous workspace |
+| 3 fingers, swipe up | launcher (fuzzel) |
+| 3 fingers, swipe down | close window |
+| 2 fingers, draw a circle | launcher |
+| 2 fingers, draw an X (two strokes) | close window |
+
+The bar also has buttons for a new terminal, floating, fullscreen and close; tap the droplet for the launcher and the dots to switch workspace. For typing, use Android's own keyboard.
+
+The gestures come from `hyprdroid-gestures`, which reads the touchscreen directly. `install.sh` adds a udev rule (`config/udev/`) so the logged-in user may read it. Run `hyprdroid-gestures -v` to see what it recognises.
+
 ## Layout
 
 ```
@@ -97,8 +116,10 @@ flake.nix                 Hyprland build, launcher and session packages
 install.sh                apt packages, font, Nix profile, config symlinks
 bin/hypr-run              runs spawned apps with Debian's graphics drivers
 bin/hyprdroid-session     Weston <-> Hyprland display swap
+bin/hyprdroid-gestures    touchscreen gestures
 config/hypr/              hyprland.lua, colors.lua, wallpaper.png
-config/{waybar,foot,fuzzel,mako}/
+config/{waybar,foot,fuzzel,mako,yazi}/
+config/udev/              touchscreen access for the gestures
 scripts/gen-wallpaper.py  regenerates the wallpaper
 ```
 
@@ -123,5 +144,5 @@ To move to a newer Hyprland, bump the two revisions in `flake.nix`, run `nix fla
 
 ```sh
 nix profile remove hyprdroid cached
-rm ~/.config/{hypr,waybar,foot,fuzzel,mako}   # removes the symlinks only
+rm ~/.config/{hypr,waybar,foot,fuzzel,mako,yazi}   # removes the symlinks only
 ```

@@ -28,6 +28,23 @@
 
           mesa = pkgs.mesa;
 
+          # Debian's fuzzel (1.12) only understands mouse clicks, so on the
+          # phone's touchscreen nothing in the launcher can be picked. Newer
+          # releases handle wl_touch; it draws with cairo, so it needs no Mesa setup.
+          fuzzel = pkgs.fuzzel;
+
+          # File manager; ranger only scrolls by touch. The unwrapped build
+          # leaves out the ~450 MB of optional previewers (ffmpeg, ImageMagick...).
+          yazi = pkgs.yazi-unwrapped;
+
+          # Touchscreen gestures. Runs on Debian's python3 with python3-evdev.
+          gestures = pkgs.writeTextFile {
+            name = "hyprdroid-gestures";
+            destination = "/bin/hyprdroid-gestures";
+            executable = true;
+            text = builtins.readFile ./bin/hyprdroid-gestures;
+          };
+
           # Nix binaries cannot see Debian's GPU drivers, so the launcher points
           # EGL/GBM at the Mesa from the same nixpkgs revision before starting
           # Hyprland. hypr-run is its counterpart, used by hyprland.lua: it
@@ -51,14 +68,15 @@
                 export __EGL_VENDOR_LIBRARY_DIRS="${mesa}/share/glvnd/egl_vendor.d"
                 export GBM_BACKENDS_PATH="${mesa}/lib/gbm"
                 export LIBGL_DRIVERS_PATH="${mesa}/lib/dri"
-                export XDG_DATA_DIRS="''${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
-                export PATH="${hypr-run}/bin:${hypr}/bin:$PATH"
+                # yazi's share/ holds its .desktop file, so it shows up in fuzzel
+                export XDG_DATA_DIRS="''${XDG_DATA_DIRS:-/usr/local/share:/usr/share}:${yazi}/share"
+                export PATH="${hypr-run}/bin:${hypr}/bin:${fuzzel}/bin:${yazi}/bin:${gestures}/bin:$PATH"
                 exec ${hypr}/bin/Hyprland "$@"
               '';
             in
             pkgs.symlinkJoin {
               name = "hyprdroid-${hypr.version}";
-              paths = [ launcher session hypr-run hypr ];
+              paths = [ launcher session hypr-run hypr fuzzel yazi gestures ];
               meta.mainProgram = "hyprdroid";
             };
         in
