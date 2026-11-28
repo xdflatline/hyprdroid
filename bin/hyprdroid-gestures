@@ -9,6 +9,10 @@ gesture, so taps, scrolling and text selection are unaffected.
   3 fingers  swipe left / right   next / previous workspace
   3 fingers  swipe up             open the launcher (fuzzel)
   3 fingers  swipe down           close the focused window
+  2 fingers  swipe left/right/up/down   move the focused window that way;
+                                  at the left/right edge it goes to the
+                                  previous/next workspace instead
+  2 fingers  pinch out / in       make the focused window bigger / smaller
   2 fingers  draw a circle        open the launcher
   2 fingers  draw an X            close the focused window
                                   (two diagonal strokes, lift in between)
@@ -31,6 +35,7 @@ VERBOSE = "-v" in sys.argv[1:]
 
 SWIPE_MIN = 0.12        # swipe distance, as a fraction of the shorter screen side
 STROKE_MIN = 0.10       # length of one X stroke, same unit
+PINCH_MIN = 0.08        # change in finger spread for a pinch, same unit
 X_GAP = 1.5             # max seconds between the two strokes of an X
 CIRCLE_TURN = 1.5 * math.pi   # total turning a circle needs (270 degrees)
 MAX_DURATION = 3.0      # longer touches are not gestures
@@ -45,6 +50,10 @@ def hypr(dispatcher):
     subprocess.run(["hyprctl", "dispatch", dispatcher], stdout=subprocess.DEVNULL)
 
 
+def hypr_eval(lua):
+    subprocess.run(["hyprctl", "eval", lua], stdout=subprocess.DEVNULL)
+
+
 def launcher():
     # second gesture while the launcher is open closes it again
     if subprocess.run(["pkill", "-x", "fuzzel"]).returncode != 0:
@@ -57,6 +66,11 @@ ACTIONS = {
     "up":     launcher,
     "down":   lambda: hypr("hl.dsp.window.close()"),
     "circle": launcher,
+    # hyprdroid_move is defined in hyprland.lua (also bound to SUPER+SHIFT+arrows)
+    "move-left":  lambda: hypr_eval('hyprdroid_move("left")'),
+    "move-right": lambda: hypr_eval('hyprdroid_move("right")'),
+    "move-up":    lambda: hypr_eval('hyprdroid_move("up")'),
+    "move-down":  lambda: hypr_eval('hyprdroid_move("down")'),
     "x":      lambda: hypr("hl.dsp.window.close()"),
 }
 
@@ -171,7 +185,15 @@ class Recogniser:
                     self.fire("up" if dy < 0 else "down")
             return
 
-        # two fingers: circle, or one stroke of an X
+        # two fingers: pinch, circle, straight swipe, or one stroke of an X
+        if len(paths) == 2:
+            a, b = paths
+            spread = math.dist(a[-1], b[-1]) - math.dist(a[0], b[0])
+            if abs(spread) >= PINCH_MIN * unit and abs(spread) > 1.5 * dist * unit:
+                self.last_stroke = None
+                self.resize(round(spread))
+                return
+
         main = max(paths, key=path_length)
         length = path_length(main) / unit
         turn = turning(main, unit * 0.02)
@@ -182,6 +204,13 @@ class Recogniser:
             return
         straight = dist / length if length else 0
         angle = math.degrees(math.atan2(abs(dy), abs(dx)))
+        if dist >= SWIPE_MIN and straight >= 0.8 and (angle < 20 or angle > 70):
+            self.last_stroke = None
+            if angle < 20:
+                self.fire("move-left" if dx < 0 else "move-right")
+            else:
+                self.fire("move-up" if dy < 0 else "move-down")
+            return
         if dist >= STROKE_MIN and straight >= 0.8 and 20 <= angle <= 70:
             u = (dx / math.hypot(dx, dy), dy / math.hypot(dx, dy))
             now = time.monotonic()
@@ -195,6 +224,10 @@ class Recogniser:
     def fire(self, name):
         log("gesture:", name)
         ACTIONS[name]()
+
+    def resize(self, px):
+        log("gesture: pinch", px)
+        hypr(f"hl.dsp.window.resize({{ x = {px}, y = {px}, relative = true }})")
 
 
 def main():

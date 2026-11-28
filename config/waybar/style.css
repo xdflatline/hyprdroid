@@ -81,6 +81,8 @@ window#waybar.empty #window {
 }
 
 #custom-term,
+#custom-split,
+#custom-layout,
 #custom-float,
 #custom-fullscreen,
 #custom-close {
