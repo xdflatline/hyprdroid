@@ -1,0 +1,228 @@
+#!/usr/bin/python3
+"""Multi-finger touchscreen gestures for Hyprland (hyprdroid).
+
+Hyprland's own gestures only work on touchpads, so this reads the touchscreen
+directly (python3-evdev) and dispatches through hyprctl. It only listens: every
+touch still reaches the app under your fingers. One-finger input is never a
+gesture, so taps, scrolling and text selection are unaffected.
+
+  3 fingers  swipe left / right   next / previous workspace
+  3 fingers  swipe up             open the launcher (fuzzel)
+  3 fingers  swipe down           close the focused window
+  2 fingers  draw a circle        open the launcher
+  2 fingers  draw an X            close the focused window
+                                  (two diagonal strokes, lift in between)
+
+Run with -v to print what each gesture was recognised as.
+Needs read access to the touchscreen: install.sh adds a udev rule for that.
+"""
+import fcntl
+import json
+import math
+import os
+import subprocess
+import sys
+import time
+
+import evdev
+from evdev import ecodes as e
+
+VERBOSE = "-v" in sys.argv[1:]
+
+SWIPE_MIN = 0.12        # swipe distance, as a fraction of the shorter screen side
+STROKE_MIN = 0.10       # length of one X stroke, same unit
+X_GAP = 1.5             # max seconds between the two strokes of an X
+CIRCLE_TURN = 1.5 * math.pi   # total turning a circle needs (270 degrees)
+MAX_DURATION = 3.0      # longer touches are not gestures
+
+
+def log(*args):
+    if VERBOSE:
+        print(*args, file=sys.stderr, flush=True)
+
+
+def hypr(dispatcher):
+    subprocess.run(["hyprctl", "dispatch", dispatcher], stdout=subprocess.DEVNULL)
+
+
+def launcher():
+    # second gesture while the launcher is open closes it again
+    if subprocess.run(["pkill", "-x", "fuzzel"]).returncode != 0:
+        subprocess.Popen(["fuzzel"], start_new_session=True)
+
+
+ACTIONS = {
+    "left":   lambda: hypr('hl.dsp.focus({ workspace = "r+1" })'),
+    "right":  lambda: hypr('hl.dsp.focus({ workspace = "r-1" })'),
+    "up":     launcher,
+    "down":   lambda: hypr("hl.dsp.window.close()"),
+    "circle": launcher,
+    "x":      lambda: hypr("hl.dsp.window.close()"),
+}
+
+
+def screen_size():
+    """Pixel size of the focused monitor, as the user sees it (rotation applied)."""
+    try:
+        out = subprocess.run(["hyprctl", "-j", "monitors"], capture_output=True, text=True).stdout
+        for m in json.loads(out):
+            if m.get("focused"):
+                w, h = m["width"], m["height"]
+                return (h, w) if m.get("transform", 0) % 2 else (w, h)
+    except (OSError, ValueError, KeyError):
+        pass
+    return 1.0, 1.0
+
+
+def find_touchscreen():
+    for path in evdev.list_devices():
+        try:
+            dev = evdev.InputDevice(path)
+        except OSError:
+            continue
+        abs_codes = dict(dev.capabilities().get(e.EV_ABS, []))
+        direct = e.INPUT_PROP_DIRECT in dev.input_props()
+        if e.ABS_MT_POSITION_X in abs_codes and (direct or "touchscreen" in dev.name.lower()):
+            return dev
+        dev.close()
+    return None
+
+
+def path_length(pts):
+    return sum(math.dist(a, b) for a, b in zip(pts, pts[1:]))
+
+
+def turning(pts, step):
+    """Signed total turning angle along a path resampled every `step` units."""
+    res = [pts[0]]
+    for p in pts[1:]:
+        if math.dist(p, res[-1]) >= step:
+            res.append(p)
+    total = 0.0
+    for a, b, c in zip(res, res[1:], res[2:]):
+        a1 = math.atan2(b[1] - a[1], b[0] - a[0])
+        a2 = math.atan2(c[1] - b[1], c[0] - b[0])
+        total += (a2 - a1 + math.pi) % (2 * math.pi) - math.pi
+    return total
+
+
+class Recogniser:
+    def __init__(self, dev):
+        self.ax = dev.absinfo(e.ABS_MT_POSITION_X)
+        self.ay = dev.absinfo(e.ABS_MT_POSITION_Y)
+        self.slot = 0
+        self.slots = {}        # slot -> [tracking id, x, y]
+        self.paths = {}        # tracking id -> [(x, y), ...] in screen pixels
+        self.fingers = 0       # most fingers down at once in this gesture
+        self.start = None
+        self.size = (1.0, 1.0)
+        self.last_stroke = None  # (time, unit vector) of a 2-finger diagonal stroke
+
+    def to_screen(self, x, y):
+        w, h = self.size
+        return ((x - self.ax.min) / max(1, self.ax.max - self.ax.min) * w,
+                (y - self.ay.min) / max(1, self.ay.max - self.ay.min) * h)
+
+    def event(self, ev):
+        if ev.type == e.EV_ABS:
+            if ev.code == e.ABS_MT_SLOT:
+                self.slot = ev.value
+            elif ev.code == e.ABS_MT_TRACKING_ID:
+                if ev.value < 0:
+                    self.slots.pop(self.slot, None)
+                else:
+                    self.slots[self.slot] = [ev.value, None, None]
+            elif ev.code in (e.ABS_MT_POSITION_X, e.ABS_MT_POSITION_Y):
+                s = self.slots.setdefault(self.slot, [None, None, None])
+                s[1 if ev.code == e.ABS_MT_POSITION_X else 2] = ev.value
+        elif ev.type == e.EV_SYN and ev.code == e.SYN_REPORT:
+            self.frame()
+
+    def frame(self):
+        live = [s for s in self.slots.values() if s[0] is not None and s[1] is not None and s[2] is not None]
+        if live and self.start is None:
+            self.start = time.monotonic()
+            self.size = screen_size()
+            self.paths, self.fingers = {}, 0
+        if self.start is None:
+            return
+        self.fingers = max(self.fingers, len(live))
+        for tid, x, y in live:
+            self.paths.setdefault(tid, []).append(self.to_screen(x, y))
+        if not live:
+            self.finish()
+
+    def finish(self):
+        duration = time.monotonic() - self.start
+        fingers, paths = self.fingers, [p for p in self.paths.values() if len(p) > 1]
+        self.start = None
+        if fingers < 2 or not paths or duration > MAX_DURATION:
+            return
+        unit = min(self.size)
+        dx = sum(p[-1][0] - p[0][0] for p in paths) / len(paths)
+        dy = sum(p[-1][1] - p[0][1] for p in paths) / len(paths)
+        dist = math.hypot(dx, dy) / unit
+
+        if fingers >= 3:
+            if dist >= SWIPE_MIN:
+                if abs(dx) > abs(dy):
+                    self.fire("left" if dx < 0 else "right")
+                else:
+                    self.fire("up" if dy < 0 else "down")
+            return
+
+        # two fingers: circle, or one stroke of an X
+        main = max(paths, key=path_length)
+        length = path_length(main) / unit
+        turn = turning(main, unit * 0.02)
+        log(f"2 fingers: length={length:.2f} dist={dist:.2f} turn={math.degrees(turn):.0f}")
+        if length >= 0.4 and abs(turn) >= CIRCLE_TURN:
+            self.last_stroke = None
+            self.fire("circle")
+            return
+        straight = dist / length if length else 0
+        angle = math.degrees(math.atan2(abs(dy), abs(dx)))
+        if dist >= STROKE_MIN and straight >= 0.8 and 20 <= angle <= 70:
+            u = (dx / math.hypot(dx, dy), dy / math.hypot(dx, dy))
+            now = time.monotonic()
+            prev = self.last_stroke
+            if prev and now - prev[0] <= X_GAP + duration and abs(u[0] * prev[1][0] + u[1] * prev[1][1]) < 0.5:
+                self.last_stroke = None
+                self.fire("x")
+            else:
+                self.last_stroke = (now, u)
+
+    def fire(self, name):
+        log("gesture:", name)
+        ACTIONS[name]()
+
+
+def main():
+    runtime = os.environ.get("XDG_RUNTIME_DIR", "/tmp")
+    lock = open(os.path.join(runtime, "hyprdroid-gestures.lock"), "w")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        log("already running")
+        return
+    while True:
+        dev = find_touchscreen()
+        if dev is None:
+            log("no readable touchscreen (missing udev rule?); retrying")
+            time.sleep(10)
+            continue
+        log("listening on", dev.path, dev.name)
+        rec = Recogniser(dev)
+        try:
+            for ev in dev.read_loop():
+                rec.event(ev)
+        except OSError:
+            log("touchscreen went away; looking again")
+            time.sleep(1)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except KeyboardInterrupt:
+        pass

@@ -29,9 +29,16 @@ command -v apt-get >/dev/null || { echo "This installer targets Debian/Ubuntu (a
 
 say "Installing companion apps with apt"
 sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-    waybar foot fuzzel mako-notifier swaybg grim slurp cliphist wl-clipboard \
+    waybar foot mako-notifier swaybg grim slurp cliphist wl-clipboard \
     libnotify-bin fonts-jetbrains-mono fonts-noto-color-emoji papirus-icon-theme \
-    fastfetch btop unzip curl zstd
+    fastfetch btop unzip curl zstd python3-evdev
+
+say "Allowing touchscreen gestures"
+# hyprdroid-gestures reads the touchscreen; uaccess grants the logged-in user
+# access to it without joining the input group (no re-login needed).
+sudo install -m644 "$REPO/config/udev/70-hyprdroid-touch.rules" /etc/udev/rules.d/
+sudo udevadm control --reload
+sudo udevadm trigger --subsystem-match=input --action=change
 
 say "Installing JetBrainsMono Nerd Font"
 FONT_DIR="$HOME/.local/share/fonts/JetBrainsMonoNF"
@@ -90,7 +97,7 @@ done
 
 say "Linking configs into $CONFIG"
 mkdir -p "$CONFIG"
-for name in hypr waybar foot fuzzel mako; do
+for name in hypr waybar foot fuzzel mako yazi; do
     src="$REPO/config/$name"
     dst="$CONFIG/$name"
     if [ -L "$dst" ] && [ "$(readlink "$dst")" = "$src" ]; then
